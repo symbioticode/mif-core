@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.1 — 2026-12-25
+
+### Fixed
+- **First-call cheating**: causality now compares the signals used by CORE to
+  compute returns with the signals returned by the strategy during the test;
+  different signals fail causality. A strategy that reads the future only on
+  the first call can no longer obtain `PASS`.
+- **Retained signal arrays**: signals are copied into a private read-only array
+  and read-only exposures/returns are returned by `strategy_returns`; a
+  strategy that keeps and later rewrites the array it returned can no longer
+  change the figures CORE evaluates.
+- Added `tests/test_state_and_figures.py` (stateful strategies and hand-computed
+  figure checks); 5 of its tests failed on 0.3.0.
+
+### Known issues
+- **Metric certification checks form only**: `MetricCertifier` verifies output
+  shape, finiteness, warm-up and determinism, not what the metric computes. An
+  inverted sign, a factor-100 error, an always-zero metric, noise or an
+  indicator that reads tomorrow all obtain `PASS`. A metric `PASS` does not
+  say the metric measures what it claims to measure. Metric calibration is not
+  implemented in 0.3.1.
+
 ## 0.3.0 — 2026-12-24
 
 ### Breaking changes

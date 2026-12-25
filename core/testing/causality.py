@@ -12,7 +12,8 @@ def as_signals(raw: object, index: pd.Index) -> np.ndarray:
         raise TypeError("signals must be one-dimensional")
     if isinstance(raw, pd.Series) and not raw.index.equals(index):
         raise ValueError("signals index must equal the stream index")
-    values = np.asarray(raw, dtype="float64")
+    # Private copy: the strategy may keep, and later rewrite, its own array.
+    values = np.array(raw, dtype="float64")
     if values.ndim != 1 or len(values) != len(index):
         raise ValueError("signals must hold one value per bar")
     valid = ~np.isnan(values)
@@ -20,6 +21,7 @@ def as_signals(raw: object, index: pd.Index) -> np.ndarray:
         raise ValueError("signals are all NaN")
     if not np.isfinite(values[valid.argmax() :]).all():
         raise ValueError("signals must be finite after the warm-up")
+    values.setflags(write=False)
     return values
 
 
@@ -45,8 +47,13 @@ def causality(
     calculate: object,
     stream: pd.DataFrame,
     cuts: int = 12,
+    reference: np.ndarray | None = None,
 ) -> tuple[str, str]:
-    """Return (verdict, reason). `calculate` maps a DataFrame to raw signals."""
+    """Return (verdict, reason). `calculate` maps a DataFrame to raw signals.
+
+    `reference` holds the signals already used for returns: a strategy that
+    answers differently here was not certified on what it is judged on.
+    """
     n = len(stream)
     if n < 30:
         return "NOT_EVALUABLE", "insufficient sample"
@@ -58,6 +65,8 @@ def causality(
         return bool(np.allclose(a, b, rtol=1e-9, atol=1e-9, equal_nan=True))
 
     full = run(stream.copy())
+    if reference is not None and not same(np.asarray(reference), full):
+        return "FAIL", "non-deterministic signals: not the ones used for returns"
     if not same(full, run(stream.copy())):
         return "FAIL", "non-deterministic signals"
     early = (1, 2, 5, 10, 20)
