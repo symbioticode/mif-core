@@ -3,7 +3,7 @@
 [![CI](https://github.com/symbioticode/mif-core/actions/workflows/ci.yml/badge.svg)](https://github.com/symbioticode/mif-core/actions/workflows/ci.yml)
 [![PyPI version](https://img.shields.io/pypi/v/mif-foundation)](https://pypi.org/project/mif-foundation/)
 [![Python versions](https://img.shields.io/pypi/pyversions/mif-foundation)](https://pypi.org/project/mif-foundation/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](https://github.com/symbioticode/mif-core/blob/main/LICENSE)
 
 The metric and strategy qualification layer of the Metric Integrity Framework.
 
@@ -18,6 +18,142 @@ mif-core → qualifies metrics and strategies
 | MIF-DQF | [`symbioticode/mif-dqf`](https://github.com/symbioticode/mif-dqf) | [`mif-dqf`](https://pypi.org/project/mif-dqf/) | `dqf` | Certify the physical and structural quality of market data. |
 | MIF-DAL | [`symbioticode/mif-dal`](https://github.com/symbioticode/mif-dal) | [`mif-dal`](https://pypi.org/project/mif-dal/) | `dal` | Assemble reproducible streams and produce certified handoffs. |
 | MIF Core | [`symbioticode/mif-core`](https://github.com/symbioticode/mif-core) | [`mif-foundation`](https://pypi.org/project/mif-foundation/) | `core` | Qualify metrics and strategies against explicit offline tests. |
+
+## Install
+
+```bash
+python -m pip install mif-foundation
+```
+
+Python 3.11 or 3.12 is required.
+
+## Quick start
+
+```bash
+mif-core demo
+```
+
+The following complete strategy example can be copied as is:
+
+```python
+from types import SimpleNamespace
+
+import pandas as pd
+
+from core import Certifier, StrategyAdapter, StrategyMetadata, default_catalog
+
+
+class ExampleStrategy(StrategyAdapter):
+    metadata = StrategyMetadata(
+        name="example-strategy",
+        frequency="medium",
+        optimal_timeframe="1D",
+        min_trades_per_year=20,
+        typical_holding_days=5,
+        asset_classes=("synthetic",),
+    )
+
+    def calculate_signals(self, handoff):
+        close = handoff.stream["close"]
+        return (close.diff().fillna(0) > 0).astype(int).to_numpy()
+
+
+index = pd.date_range("2024-01-01", periods=60, freq="D", tz="UTC")
+close = [100.0 + i + (0.4 if i % 3 else -0.2) for i in range(60)]
+stream = pd.DataFrame(
+    {
+        "open": close,
+        "high": [x + 1 for x in close],
+        "low": [x - 1 for x in close],
+        "close": close,
+        "volume": [10.0] * 60,
+    },
+    index=index,
+)
+handoff = SimpleNamespace(
+    stream=stream,
+    asset_id="DEMO",
+    calendar="CRYPTO_247",
+    assembly_hash="a" * 64,
+    handoff_timestamp=object(),
+    dal_version="0.3.0",
+    source_manifest=({"source": "synthetic"},),
+    coverage="FULL",
+    dqf_status="PASS",
+    dqf_mpi=100.0,
+    dqf_version="2.1.0",
+    dqf_report=SimpleNamespace(mode="CERTIFICATION"),
+    aqi=100.0,
+)
+
+report = Certifier(default_catalog()).certify(
+    ExampleStrategy(),
+    handoff,
+    [
+        "T_HANDOFF_001",
+        "T_SIGNAL_SHAPE_001",
+        "T_RETURN_INTEGRITY_001",
+        "T_STABILITY_001",
+        "T_WALK_FORWARD_001",
+        "T_LOOKAHEAD_001",
+    ],
+)
+print(f"Strategy: {report.strategy_name}")
+print(f"Status: {report.status}")
+print(f"Tier: {report.tier}")
+```
+
+The following complete metric example can be copied as is:
+
+```python
+from types import SimpleNamespace
+
+import pandas as pd
+
+from core import MetricAdapter, MetricCertifier, MetricMetadata
+
+
+class MeanReturn(MetricAdapter):
+    metadata = MetricMetadata("mean-return", "performance", "scalar")
+
+    def calculate(self, handoff):
+        close = handoff.stream["close"]
+        return float(close.pct_change().dropna().mean())
+
+
+index = pd.date_range("2024-01-01", periods=60, freq="D", tz="UTC")
+close = [100.0 + i * 0.1 for i in range(60)]
+handoff = SimpleNamespace(
+    stream=pd.DataFrame(
+        {
+            "open": close,
+            "high": [x + 1 for x in close],
+            "low": [x - 1 for x in close],
+            "close": close,
+            "volume": [10.0] * 60,
+        },
+        index=index,
+    ),
+    asset_id="DEMO",
+    calendar="CRYPTO_247",
+    assembly_hash="a" * 64,
+    handoff_timestamp=object(),
+    dal_version="0.3.0",
+    source_manifest=({"source": "synthetic"},),
+    coverage="FULL",
+    dqf_status="PASS",
+    dqf_mpi=100.0,
+    dqf_version="2.1.0",
+    dqf_report=SimpleNamespace(mode="CERTIFICATION"),
+    aqi=100.0,
+)
+
+metric = MeanReturn()
+print(f"mean-return: {metric.calculate(handoff):.5f}")
+print(f"Status: {MetricCertifier().certify(metric, handoff)['status']}")
+```
+
+The handoff used by these examples is synthetic; in real use it comes from [`mif-dal`](https://github.com/symbioticode/mif-dal).
 
 ## Contract
 
@@ -61,6 +197,18 @@ Introduced in 0.3.0; 0.3.1 closes state-based bypasses without changing the inte
   `PASS`; this `PASS` does not say that the metric measures what it claims.
   Metric calibration is not implemented.
 
+## Terms
+
+| Term | Meaning |
+|---|---|
+| handoff | Immutable `DALHandoff` emitted by MIF-DAL: cleaned OHLCV stream, `assembly_hash`, `source_manifest`, DQF report, MPI, AQI and timestamp. |
+| tier | CORE summary grade S/A/B/C derived from selected test statuses, coverage and DQF status; it never hides individual results. |
+| MPI | MIF Purity Index, 0–100: DQF-layer intervention cost; 100 means zero intervention. |
+| AQI | Assembly Quality Index, 0–100: DAL-layer intervention cost, distinct from MPI; 100 means EXCELLENT. |
+| DQF mode | `CERTIFICATION` is strict and deterministic with a declared calendar; `DIAGNOSTIC` is advisory/flexible and is not eligible for MIF certification. |
+| `cost_bps` | Optional linear transaction cost in basis points per unit turnover in CORE's return calculation; default `0.0`, reported as `brut` when zero. |
+| warm-up | Leading `NaN` values in a series or signal, allowed and counted; `MetricMetadata.warmup` caps them; NaN after warm-up or all-NaN fails. |
+
 ## Included catalogue
 
 `T_HANDOFF_001`, `T_SIGNAL_SHAPE_001`, `T_STABILITY_001`,
@@ -95,6 +243,4 @@ mif-core demo
 mif-core metric-demo
 ```
 
-See [`docs/API.md`](docs/API.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
-[`docs/PUBLISHING.md`](docs/PUBLISHING.md) and
-[`docs/PROVENANCE.md`](docs/PROVENANCE.md).
+See [docs/API.md](https://github.com/symbioticode/mif-core/blob/main/docs/API.md), [docs/ARCHITECTURE.md](https://github.com/symbioticode/mif-core/blob/main/docs/ARCHITECTURE.md), [docs/PUBLISHING.md](https://github.com/symbioticode/mif-core/blob/main/docs/PUBLISHING.md) and [docs/PROVENANCE.md](https://github.com/symbioticode/mif-core/blob/main/docs/PROVENANCE.md).

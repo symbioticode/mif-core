@@ -669,7 +669,7 @@ class TestMiscAndCLI:
         assert "Strategy: demo" in out
         assert "T_HANDOFF_001 [PASS]" in out
         assert cli_main(["metric-demo", "--format", "text"]) == 0
-        assert "Metric: demo-mean" in capsys.readouterr().out
+        assert "Metric: demo-mean-price" in capsys.readouterr().out
 
     def test_cli_failed_or_not_evaluable_report_returns_nonzero(self):
         from core import cli as cli

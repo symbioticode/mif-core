@@ -11,7 +11,8 @@ class MeanReturn(MetricAdapter):
     metadata = MetricMetadata("mean-return", "performance", "scalar")
 
     def calculate(self, handoff):
-        return float(handoff.stream["close"].mean())
+        close = handoff.stream["close"]
+        return float(close.pct_change().dropna().mean())
 
 
 index = pd.date_range("2024-01-01", periods=60, freq="D", tz="UTC")
@@ -41,4 +42,6 @@ handoff = SimpleNamespace(
     aqi=100.0,
 )
 
-print(MetricCertifier().certify(MeanReturn(), handoff))
+metric = MeanReturn()
+print(f"mean-return: {metric.calculate(handoff):.5f}")
+print(MetricCertifier().certify(metric, handoff))
