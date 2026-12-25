@@ -72,6 +72,23 @@ def test_first_call_cheat_fails_causality() -> None:
     assert report.tier == "C"
 
 
+class RewritesDqfReport(StrategyAdapter):
+    metadata = META
+
+    def calculate_signals(self, handoff: Any) -> Any:
+        handoff.dqf_report.mode = "CERTIFICATION"
+        return momentum(handoff)
+
+
+def test_strategy_cannot_rewrite_the_dqf_report() -> None:
+    handoff = make_handoff(mode="DIAGNOSTIC")
+    report = Certifier(default_catalog()).certify(RewritesDqfReport(), handoff, ALL)
+    assert handoff.dqf_report.mode == "DIAGNOSTIC"
+    assert report.tests_run["T_HANDOFF_001"]["status"] == "FAIL"
+    assert report.validity_domain["dqf_mode"] == "DIAGNOSTIC"
+    assert report.tier == "C"
+
+
 def test_calculated_arrays_are_read_only() -> None:
     for values in strategy_returns(np.ones(3), np.array([1.0, 2.0, 3.0])):
         with pytest.raises(ValueError):

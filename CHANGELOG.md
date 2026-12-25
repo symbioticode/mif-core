@@ -3,6 +3,9 @@
 ## 0.3.1 — 2026-12-25
 
 ### Fixed
+- **DQF report isolation**: strategies, metrics and external catalogue tests
+  receive a deep copy of the DQF report; rewriting it (including `mode` through
+  its underlying `manifest`) can no longer change CORE's handoff decision.
 - **First-call cheating**: causality now compares the signals used by CORE to
   compute returns with the signals returned by the strategy during the test;
   different signals fail causality. A strategy that reads the future only on
