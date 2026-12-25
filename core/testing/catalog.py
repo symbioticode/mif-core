@@ -23,6 +23,7 @@ class TestDefinition:
 class TestCatalog:
     def __init__(self) -> None:
         self._tests: dict[str, TestDefinition] = {}
+        self.policy: Any = None
 
     def register(self, definition: TestDefinition) -> None:
         if not isinstance(definition, TestDefinition):

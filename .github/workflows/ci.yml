@@ -37,10 +37,13 @@ jobs:
         run: python -m build
       - name: Verify distribution metadata
         if: matrix.python-version == '3.12'
+        shell: bash
         run: |
+          set -euo pipefail
+          version="$(python -c "import pathlib, tomllib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")"
           python -m pip install --force-reinstall --no-deps dist/*.whl
           python -m pip check
-          python -c "from importlib.metadata import version; assert version('mif-foundation') == '0.2.0'"
-          test "$(mif-core --version)" = "0.2.0"
-          test -f dist/mif_foundation-0.2.0-py3-none-any.whl
-          test -f dist/mif_foundation-0.2.0.tar.gz
+          python -c "from importlib.metadata import version; import sys; assert version('mif-foundation') == sys.argv[1]" "$version"
+          test "$(mif-core --version)" = "$version"
+          test -f "dist/mif_foundation-${version}-py3-none-any.whl"
+          test -f "dist/mif_foundation-${version}.tar.gz"

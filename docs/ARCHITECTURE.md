@@ -1,57 +1,87 @@
-# mif-core architecture
+# mif-core architecture (0.3.0)
 
-The first implementation follows the documented v5 design while keeping the
-scope small and deterministic.
+This implementation follows the v5 design with explicit offline contracts.
 
 1. `StrategyMetadata` describes the strategy explicitly.
-2. `StrategyAdapter` is the boundary between a strategy and CORE.
-3. `MetricAdapter` is the separate boundary for indicator and metric logic.
-4. `MetricCertifier` validates the metric output contract and validity domain;
-   metric checks are independent of strategy backtests.
-5. `StrategyRegistry` names caller-registered strategies without discovery.
-6. `MetricRegistry` names caller-registered metrics without discovery.
-7. `TestCatalog` stores atomic, independently selectable tests.
-8. `Certifier` executes only the tests named by the caller.
-9. `CertificationReport` records status and validity domain.
+2. `StrategyAdapter` exposes only `calculate_signals`; `backtest()` is removed
+   and an old method is never called.
+3. `MetricAdapter` is the separate metric/indicator boundary.
+4. `MetricCertifier` validates output shape/finiteness, warm-up, repeatability
+   (two calls), and validity domain.
+5. `StrategyRegistry` and `MetricRegistry` provide explicit name lookup.
+6. `TestCatalog` stores atomic, independently selectable tests and the policy.
+7. `Certifier` computes signals and returns once, executes only selected tests,
+   and normalizes each result to schema 2.
+8. `CertificationReport` records status, validity domain and tier.
 
-The input boundary is one certified `DALHandoff` from `mif-dal`. CORE does
-not fetch market data, repair data, or silently replace a failed DQF decision.
+The input boundary is one certified `DALHandoff` from `mif-dal`; its stream must
+be a DataFrame with a DatetimeIndex and OHLC columns. CORE does not fetch or
+repair data or replace a DQF decision.
 
 ## Shipped offline catalogue
 
-The initial catalogue contains six explicit tests:
+- `T_HANDOFF_001`: DAL boundary, C-4 mode/coverage gate; excluded from tier ratio.
+- `T_SIGNAL_SHAPE_001`: one-dimensional aligned finite signals (leading NaN
+  warm-up allowed), max absolute exposure.
+- `T_RETURN_INTEGRITY_001`: finite CORE-calculated returns.
+- `T_STABILITY_001`: positive-return rate on exposed bars only; no exposed bars
+  → `NOT_EVALUABLE`; details include total return, worst drawdown, exposed
+  count and cost (`brut` when `cost_bps=0`).
+- `T_WALK_FORWARD_001`, **Rolling consistency**: exposed-bar positive rate over
+  rolling windows; linear time via prefix sums; insufficient windows counted
+  separately; all insufficient → `NOT_EVALUABLE`; at most 10 worst windows plus
+  total count in details.
+- `T_LOOKAHEAD_001`, **Causality**: deterministic signals, stable past under
+  cuts and future price perturbations, data sensitivity. Frozen, always
+  invested or pure-calendar strategies are `NOT_EVALUABLE` (never `FAIL` from
+  look-ahead; tier S is forbidden).
 
-- `T_HANDOFF_001` — verifies the DAL boundary;
-- `T_SIGNAL_SHAPE_001` — verifies one signal per observation;
-- `T_RETURN_INTEGRITY_001` — rejects empty, non-numeric, NaN, and infinite
-  backtest returns;
-- `T_WALK_FORWARD_001` — evaluates positive-return rates across explicit
-  rolling train/test windows; the window size, initial training observations,
-  step, and threshold are controlled by `CriteriaPolicy`;
-- `T_STABILITY_001` — computes positive-return rate and selects a threshold
-  from `StrategyMetadata.frequency` (`0.60` for low frequency, `0.50` otherwise).
-- `T_LOOKAHEAD_001` — compares full-run and prefix signals to detect future-data
-  influence.
+## Verdicts and tiers
 
-The report also exposes a summary tier. `S` means every selected test passed;
-`A` means at least 80% passed; `B` means at least 50% passed; `C` is the
-conservative default for weaker evidence or no tests. The tier never hides the
-individual results and is not a profitability claim.
+`TestResult` schema 2 supports `PASS`, `FAIL`, `NOT_EVALUABLE`; `passed` is true
+only for `PASS`. Report precedence: `FAIL` > `NOT_EVALUABLE` > `PASS`; CLI
+returns 0 only for `PASS`.
 
-Adaptive thresholds are supplied through `CriteriaPolicy`, which validates and
-records the criteria used by stability and walk-forward tests. Callers can
-inject a policy for an experiment without modifying test code.
+Tier S requires every selected test `PASS`, all five non-handoff tests selected,
+`coverage=FULL` and `dqf_status=PASS`. `PARTIAL`/`WARNING` caps at A;
+`NOT_EVALUABLE` counts as not passed; only `T_HANDOFF_001` gives C; a failing
+`T_HANDOFF_001` gives C; **`T_LOOKAHEAD_001` in `FAIL` also gives C** regardless
+of the ratio. Other tiers follow the pass ratio (≥80% A, ≥50% B).
 
-These are deliberately small contracts, not a claim that a strategy is
-profitable. Future tests can extend the same atomic interface without changing
-the existing contracts.
+The tier never hides individual results and is not a proof of profitability:
+on 300 trendless series of 730 days, the 50% positive-bar threshold was met by
+36–41% of tested strategies. Thresholds are unchanged in 0.3.0.
+
+## Isolation of untrusted code
+
+Every strategy call, metric call and external catalogue test receives an
+isolated deep copy of the handoff stream (`core.integrations.dal.isolated`).
+Mutations cannot alter the caller's stream or the close series CORE uses to
+compute returns. The causality helper still uses `with_stream` to feed
+modified copies to its own controlled callback.
+
+## Provenance and causality handoff copy
+
+Reports expose CORE/DAL/DQF versions, DQF mode, MIF UID, MPI, AQI, policy,
+strategy metadata, and SHA-256 fingerprints of signals and returns
+(little-endian float64).
+
+The causality test rebuilds a handoff with a modified stream and keeps the
+original metadata, including `assembly_hash`. If DAL later verifies the stream
+against that hash, the causality test must use a copy produced without that
+verification.
+
+## Known issues
+
+- A strategy mixing frozen future signals with live signals can still pass
+  causality; a black box cannot reveal it. It is tracked by the named xfail test
+  `test_known_issue_mixed_frozen_and_live_signals`.
+- `Tier S` does not prove profitability (see statistic above).
+- `assembly_hash` remains dependent on pandas/pyarrow versions via DAL's Parquet
+  hash; CORE does not recompute it.
 
 ## Type-checking boundary
 
-Mypy uses gradual rather than strict mode for the 0.1 API. Strategy, metric,
-and DAL adapters intentionally receive third-party runtime objects while the
-stable structural protocols are still being defined. `check_untyped_defs`
-still checks function bodies, and CI covers `core`, `tests`, and `examples`.
-Strict mode is a later contract migration: enabling it now would add annotations
-without first resolving whether those boundaries should remain dynamic or
-become typed protocols.
+Mypy uses gradual mode for the pre-1.0 adapter boundary while checking function
+bodies (`check_untyped_defs`); CI runs mypy, ruff, format checks and coverage on
+`core`, `tests`, and `examples`.

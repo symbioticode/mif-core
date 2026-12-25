@@ -14,6 +14,8 @@ class CriteriaPolicy:
     walk_forward_min_test_observations: int = 2
     walk_forward_train_observations: int = 2
     walk_forward_step: int = 1
+    cost_bps: float = 0.0
+    max_abs_exposure: float = 1.0
 
     def __post_init__(self) -> None:
         for name in (
@@ -47,6 +49,16 @@ class CriteriaPolicy:
             raise TypeError("walk-forward observations and step must be integers")
         if self.walk_forward_train_observations < 1 or self.walk_forward_step < 1:
             raise ValueError("walk-forward train observations and step must be >= 1")
+        for name in ("cost_bps", "max_abs_exposure"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be numeric")
+            if value != value or value in (float("inf"), float("-inf")):
+                raise ValueError(f"{name} must be finite")
+        if self.cost_bps < 0:
+            raise ValueError("cost_bps must be >= 0")
+        if self.max_abs_exposure < 0:
+            raise ValueError("max_abs_exposure must be >= 0")
 
     def positive_rate_for(self, frequency: str) -> float:
         return (
