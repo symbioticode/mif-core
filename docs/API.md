@@ -20,7 +20,7 @@ from core import (
 
 `core.__version__` is the installed package version.
 
-## Strategy boundary (0.3.0)
+## Strategy boundary
 
 `StrategyAdapter` requires `calculate_signals(handoff)` only. `backtest()` was
 removed; an old method with that name is never called. CORE computes returns

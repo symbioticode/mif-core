@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.2 — 2026-12-25
+
+Documentation and examples only; no test or certification criterion changes.
+
+### Changed
+- README: installation and quick-start strategy/metric examples, a Terms table,
+  absolute documentation links, and version wording without a fixed contract
+  version in headings.
+- `examples/certify_metric.py`: `mean-return` now computes the mean simple
+  return instead of the mean close.
+- CLI metric demo renamed `demo-mean` to `demo-mean-price` to say what it
+  computes.
+- CI executes the fenced Python blocks extracted from the README and both
+  files in `examples/`.
+
 ## 0.3.1 — 2026-12-25
 
 ### Fixed

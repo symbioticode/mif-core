@@ -27,7 +27,7 @@ class _DemoStrategy(StrategyAdapter):
 
 
 class _DemoMetric(MetricAdapter):
-    metadata = MetricMetadata("demo-mean", "performance", "scalar")
+    metadata = MetricMetadata("demo-mean-price", "performance", "scalar")
 
     def calculate(self, handoff):
         return float(handoff.stream["close"].mean())

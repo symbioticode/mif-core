@@ -30,8 +30,9 @@ because its selected tests pass.
    0.1.0.
 6. Done: `0.3.0` removes strategy-declared backtests, computes returns in CORE,
    validates 1-D signals, reports schema-2 verdicts (`PASS`/`FAIL`/`NOT_EVALUABLE`),
-   exposes provenance fingerprints and enforces the tier-S protocol. The next
-   phase is `mif-foundation` 0.3.0 publication after DAL 0.3.0.
+   exposes provenance fingerprints and enforces the tier-S protocol. The
+   `mif-foundation` 0.3.0 publication after DAL 0.3.0 is done, and
+   `mif-foundation` 0.3.1 is published too.
 
 Every phase must preserve explicit selection, provenance, deterministic
 offline tests, and transparent failure details.
