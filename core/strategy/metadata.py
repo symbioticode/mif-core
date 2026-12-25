@@ -21,7 +21,11 @@ class StrategyMetadata:
         if not all((self.name, self.frequency, self.optimal_timeframe)):
             raise ValueError("strategy identity fields must be non-empty strings")
         if self.frequency not in {"high", "medium", "low"}:
-            raise ValueError("frequency must be high, medium, or low")
+            raise ValueError(
+                f"frequency must be one of high, medium, low (got {self.frequency!r}); "
+                "it selects the policy threshold, not the bar timeframe "
+                "(use optimal_timeframe for that)"
+            )
         if (
             isinstance(self.min_trades_per_year, bool)
             or not isinstance(self.min_trades_per_year, int)
