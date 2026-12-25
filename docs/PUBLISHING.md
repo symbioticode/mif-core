@@ -57,7 +57,11 @@ python -c "import core; print(core.__version__)"
 mif-core catalog
 ```
 
-The CORE-CORR-001 contract corrections are released as `0.2.0`. Before 1.0, a
-minor bump is used whenever an observable public contract changes; patch bumps
-remain reserved for internal corrections that preserve caller-visible
-behavior.
+The CORE-CORR-002 contract changes are released as `0.3.0` and depend on
+`mif-dal>=0.3.0,<1.0.0`, `numpy>=1.24,<2` and `pandas>=2.0,<3`. The release
+workflow builds the distributions, installs the wheel alone in a fresh
+`python -m venv`, runs `scripts/coldstart_smoke.py <tag>` outside the repository
+to verify the tag version, then publishes. Publication starts from a published
+GitHub Release, not a bare tag. Before 1.0, a minor bump is used whenever an
+observable public contract changes; patch bumps remain reserved for internal
+corrections.

@@ -9,8 +9,8 @@ because its selected tests pass.
 - frozen metadata contracts for metrics and strategies;
 - explicit registries with no implicit discovery;
 - canonical `DALHandoff` boundary validation;
-- offline atomic tests for shape, return integrity, stability, walk-forward,
-  and prefix causality;
+- offline atomic tests for signal shape, CORE-calculated return integrity,
+  exposed-bar stability, rolling consistency and causality (0.3.0);
 - JSON reports, summary tiers, and CLI demonstrations;
 - reproducible source and wheel builds with CI.
 
@@ -28,6 +28,10 @@ because its selected tests pass.
   `mif-dal` dependency can install its NumPy constraint on that interpreter.
 5. Done: the stable `0.1` API was tagged and published as `mif-foundation`
    0.1.0.
+6. Done: `0.3.0` removes strategy-declared backtests, computes returns in CORE,
+   validates 1-D signals, reports schema-2 verdicts (`PASS`/`FAIL`/`NOT_EVALUABLE`),
+   exposes provenance fingerprints and enforces the tier-S protocol. The next
+   phase is `mif-foundation` 0.3.0 publication after DAL 0.3.0.
 
 Every phase must preserve explicit selection, provenance, deterministic
 offline tests, and transparent failure details.
