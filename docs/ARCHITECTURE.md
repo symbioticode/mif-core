@@ -73,6 +73,12 @@ verification.
 
 ## Known issues
 
+- **Metric certification checks form only**: `MetricCertifier` verifies output
+  shape, finiteness, warm-up and determinism, not what the metric computes. An
+  inverted sign, a factor-100 error, an always-zero metric, noise or an
+  indicator that reads tomorrow all obtain `PASS`; this `PASS` does not say
+  that the metric measures what it claims. Metric calibration is not
+  implemented in 0.3.1.
 - A strategy mixing frozen future signals with live signals can still pass
   causality; a black box cannot reveal it. It is tracked by the named xfail test
   `test_known_issue_mixed_frozen_and_live_signals`.

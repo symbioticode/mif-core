@@ -260,14 +260,16 @@ def _rolling_consistency(
     return _status_dict(status, average, details, threshold)
 
 
-def _no_lookahead(*, strategy: Any, handoff: Any, **_: Any) -> dict[str, Any]:
+def _no_lookahead(
+    *, strategy: Any, handoff: Any, signals: Any = None, **_: Any
+) -> dict[str, Any]:
     """Causality: deterministic, stable past under cuts/perturbations, data-sensitive."""
 
     def calculate(stream: Any) -> Any:
         return strategy.calculate_signals(with_stream(handoff, stream))
 
     try:
-        verdict, reason = causality(calculate, handoff.stream)
+        verdict, reason = causality(calculate, handoff.stream, reference=signals)
     except Exception as exc:  # noqa: BLE001
         return _status_dict("FAIL", None, {"error": str(exc)})
     status = {"PASS": "PASS", "FAIL": "FAIL", "NOT_EVALUABLE": "NOT_EVALUABLE"}[verdict]

@@ -23,8 +23,14 @@ def with_stream(handoff: Any, stream: pd.DataFrame) -> Any:
 
 
 def isolated(handoff: Any) -> Any:
-    """Handoff for untrusted code: writing to its stream cannot reach CORE."""
-    return with_stream(handoff, handoff.stream.copy(deep=True))
+    """Handoff for external code: neither its stream nor its DQF report is ours."""
+    stream = handoff.stream.copy(deep=True)
+    report = copy.deepcopy(handoff.dqf_report)
+    if is_dataclass(handoff):
+        return replace(cast(Any, handoff), stream=stream, dqf_report=report)
+    result = with_stream(handoff, stream)
+    result.dqf_report = report
+    return result
 
 
 def validate_dal_handoff(handoff: Any) -> None:

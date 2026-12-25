@@ -53,6 +53,11 @@ mif-core → qualifies metrics and strategies
 - **Metrics**: the metric is called twice; different outputs are `FAIL`.
   Leading `NaN` in series/signals is allowed warm-up and counted;
   `MetricMetadata.warmup` caps it explicitly; any NaN or all-NaN fails.
+- **Metric limitation**: `MetricCertifier` checks only the **form** of the
+  output, not what it measures. An inverted sign, a factor-100 error, an
+  always-zero metric, noise or an indicator that reads tomorrow all obtain
+  `PASS`; this `PASS` does not say that the metric measures what it claims.
+  Metric calibration is not implemented.
 
 ## Included catalogue
 

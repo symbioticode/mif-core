@@ -13,4 +13,6 @@ def strategy_returns(
     returns = (
         exposure * (close[1:] / close[:-1] - 1.0) - turnover * float(cost_bps) / 1e4
     )
+    exposure.setflags(write=False)
+    returns.setflags(write=False)
     return exposure, returns

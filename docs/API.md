@@ -84,6 +84,12 @@ little-endian float64 arrays. Metric results include the same handoff fields,
 different outputs → `FAIL`). Leading NaN in series/signals is warm-up and
 counted; `MetricMetadata.warmup` caps it; all-NaN or post-warm-up NaN/inf fails.
 
+**Limitation**: `MetricCertifier` verifies only the form of the output (shape,
+finiteness, warm-up, repeatability), not its meaning. An inverted sign, a
+factor-100 error, an always-zero metric, noise or an indicator that reads
+tomorrow all obtain `PASS`; this `PASS` does not say that the metric measures
+what it claims. Metric calibration is not implemented.
+
 ## Errors and selection
 
 `Certifier.certify()` requires at least one unique test ID; unknown IDs raise
