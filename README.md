@@ -19,7 +19,9 @@ mif-core → qualifies metrics and strategies
 | MIF-DAL | [`symbioticode/mif-dal`](https://github.com/symbioticode/mif-dal) | [`mif-dal`](https://pypi.org/project/mif-dal/) | `dal` | Assemble reproducible streams and produce certified handoffs. |
 | MIF Core | [`symbioticode/mif-core`](https://github.com/symbioticode/mif-core) | [`mif-foundation`](https://pypi.org/project/mif-foundation/) | `core` | Qualify metrics and strategies against explicit offline tests. |
 
-## Contract 0.3.0
+## Contract
+
+Introduced in 0.3.0; 0.3.1 closes state-based bypasses without changing the interface.
 
 - **Signals**: `StrategyAdapter.calculate_signals(handoff)` returns a
   one-dimensional, finite series aligned with the handoff index; leading `NaN`
@@ -68,7 +70,7 @@ exposed bars only, linear-time, at most 10 worst windows), and
 
 **Tier S is not a proof of profitability or absence of chance.** On 300 series
 of 730 days without trend, the current 50% positive-bar threshold was reached
-by 36–41% of tested strategies. Thresholds are unchanged in 0.3.0; any revision
+by 36–41% of tested strategies. Thresholds are unchanged since 0.3.0; any revision
 requires a separate human decision.
 
 ## Development

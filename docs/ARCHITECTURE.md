@@ -1,4 +1,4 @@
-# mif-core architecture (0.3.0)
+# mif-core architecture
 
 This implementation follows the v5 design with explicit offline contracts.
 
@@ -50,7 +50,7 @@ of the ratio. Other tiers follow the pass ratio (≥80% A, ≥50% B).
 
 The tier never hides individual results and is not a proof of profitability:
 on 300 trendless series of 730 days, the 50% positive-bar threshold was met by
-36–41% of tested strategies. Thresholds are unchanged in 0.3.0.
+36–41% of tested strategies. Thresholds are unchanged since 0.3.0.
 
 ## Isolation of untrusted code
 
