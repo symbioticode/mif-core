@@ -39,6 +39,9 @@ def calculate_tier(
     handoff_result = results.get("T_HANDOFF_001")
     if handoff_result is not None and _item_status(handoff_result) != "PASS":
         return "C"
+    lookahead_result = results.get("T_LOOKAHEAD_001")
+    if lookahead_result is not None and _item_status(lookahead_result) == "FAIL":
+        return "C"
     other = {key: value for key, value in results.items() if key != "T_HANDOFF_001"}
     if not other:
         return "C"

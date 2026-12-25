@@ -42,7 +42,11 @@ mif-core → qualifies metrics and strategies
   selected, `coverage=FULL` and `dqf_status=PASS`; `T_HANDOFF_001` does not
   count in the ratio and fails on `DIAGNOSTIC`/missing mode or `DEGRADED`;
   `PARTIAL`/`WARNING` caps at A. A failed exposed-only test, `NOT_EVALUABLE`, or
-  selecting only `T_HANDOFF_001` forbids S.
+  selecting only `T_HANDOFF_001` forbids S. `T_LOOKAHEAD_001` in `FAIL` forces
+  tier C regardless of the ratio.
+- **Isolation**: strategies, metrics and external catalogue tests receive a
+  deep copy of the handoff stream; they cannot mutate the caller stream or the
+  closes CORE uses for returns.
 - **Provenance**: reports include CORE/DAL/DQF versions, DQF mode, MIF UID,
   MPI, AQI, full policy, strategy metadata and SHA-256 fingerprints of signals
   and returns (little-endian float64).

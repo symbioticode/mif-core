@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import copy
 import math
-from dataclasses import is_dataclass, replace
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 
+from ..integrations.dal import isolated, with_stream
 from .catalog import TestCatalog, TestDefinition
 from .causality import as_signals, causality
 from .policy import CriteriaPolicy
@@ -77,7 +76,7 @@ def _signals_shape(
     try:
         if signals is None:
             signals = as_signals(
-                strategy.calculate_signals(handoff), handoff.stream.index
+                strategy.calculate_signals(isolated(handoff)), handoff.stream.index
             )
         values = np.asarray(signals, dtype="float64")
         max_abs = (
@@ -261,19 +260,11 @@ def _rolling_consistency(
     return _status_dict(status, average, details, threshold)
 
 
-def _with_stream(handoff: Any, stream: Any) -> Any:
-    if is_dataclass(handoff):
-        return replace(cast(Any, handoff), stream=stream)
-    result = copy.copy(handoff)
-    result.stream = stream
-    return result
-
-
 def _no_lookahead(*, strategy: Any, handoff: Any, **_: Any) -> dict[str, Any]:
     """Causality: deterministic, stable past under cuts/perturbations, data-sensitive."""
 
     def calculate(stream: Any) -> Any:
-        return strategy.calculate_signals(_with_stream(handoff, stream))
+        return strategy.calculate_signals(with_stream(handoff, stream))
 
     try:
         verdict, reason = causality(calculate, handoff.stream)

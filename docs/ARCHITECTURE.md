@@ -45,11 +45,20 @@ returns 0 only for `PASS`.
 Tier S requires every selected test `PASS`, all five non-handoff tests selected,
 `coverage=FULL` and `dqf_status=PASS`. `PARTIAL`/`WARNING` caps at A;
 `NOT_EVALUABLE` counts as not passed; only `T_HANDOFF_001` gives C; a failing
-`T_HANDOFF_001` gives C. Other tiers follow the pass ratio (≥80% A, ≥50% B).
+`T_HANDOFF_001` gives C; **`T_LOOKAHEAD_001` in `FAIL` also gives C** regardless
+of the ratio. Other tiers follow the pass ratio (≥80% A, ≥50% B).
 
 The tier never hides individual results and is not a proof of profitability:
 on 300 trendless series of 730 days, the 50% positive-bar threshold was met by
 36–41% of tested strategies. Thresholds are unchanged in 0.3.0.
+
+## Isolation of untrusted code
+
+Every strategy call, metric call and external catalogue test receives an
+isolated deep copy of the handoff stream (`core.integrations.dal.isolated`).
+Mutations cannot alter the caller's stream or the close series CORE uses to
+compute returns. The causality helper still uses `with_stream` to feed
+modified copies to its own controlled callback.
 
 ## Provenance and causality handoff copy
 

@@ -29,6 +29,12 @@
 - `MetricMetadata.warmup` optional; leading NaN allowed for series/signals and
   counted; declared warm-up exceeded, all-NaN or post-warm-up NaN/inf fails;
   metrics are called twice and non-deterministic output fails.
+- **Isolation**: every call to a strategy, metric or external catalogue test
+  receives a deep copy of the handoff stream; mutations cannot change the
+  caller stream or the closes used by CORE for returns.
+- **Tier C**: `T_LOOKAHEAD_001` in `FAIL` forces tier C regardless of the
+  pass ratio (same rule slot as `T_HANDOFF_001`); `NOT_EVALUABLE` remains tier A
+  at best.
 - Provenance: validity_domain includes `core_version`, `dal_version`,
   `dqf_version`, `dqf_mode`, `mif_uid`, `dqf_mpi`, `aqi`, policy, metadata and
   SHA-256 fingerprints of signals and returns (little-endian float64).

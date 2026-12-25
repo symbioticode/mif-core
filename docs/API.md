@@ -65,8 +65,13 @@ exports; CLI returns 0 only for `PASS`.
 Tier: S requires all selected tests `PASS`, all five non-handoff catalogue tests
 selected, `coverage=FULL` and `dqf_status=PASS`; `T_HANDOFF_001` is excluded
 from the ratio. `PARTIAL`/`WARNING` caps at A; `NOT_EVALUABLE` counts as not
-passed; only `T_HANDOFF_001` or a failed handoff gives C. A/B/C otherwise follow
+passed; only `T_HANDOFF_001` or a failed handoff gives C; **`T_LOOKAHEAD_001`
+in `FAIL` also forces tier C** regardless of the ratio. A/B/C otherwise follow
 the pass ratio (≥80% A, ≥50% B).
+
+External code (strategy, metric, catalogue test) receives an isolated deep copy
+of the handoff stream (`core.integrations.dal.isolated`); mutating it cannot
+change the caller stream or CORE's return calculation.
 
 ## Provenance
 

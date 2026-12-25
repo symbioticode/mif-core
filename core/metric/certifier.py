@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 
-from ..integrations.dal import validate_dal_handoff
+from ..integrations.dal import isolated, validate_dal_handoff
 from .adapter import MetricAdapter
 
 
@@ -116,7 +116,7 @@ class MetricCertifier:
             "metric_metadata": metric_metadata,
         }
         try:
-            first = metric.calculate(handoff)
+            first = metric.calculate(isolated(handoff))
         except Exception as exc:  # noqa: BLE001
             return {
                 "schema_version": 1,
@@ -127,7 +127,7 @@ class MetricCertifier:
                 "details": {"error": str(exc)},
             }
         try:
-            second = metric.calculate(handoff)
+            second = metric.calculate(isolated(handoff))
         except Exception as exc:  # noqa: BLE001
             return {
                 "schema_version": 1,

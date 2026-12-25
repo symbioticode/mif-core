@@ -1,14 +1,30 @@
 from __future__ import annotations
 
+import copy
 import math
+from dataclasses import is_dataclass, replace
 from numbers import Real
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 
 
 class HandoffContractError(ValueError):
     """Raised when CORE receives an object outside the DALHandoff contract."""
+
+
+def with_stream(handoff: Any, stream: pd.DataFrame) -> Any:
+    """Return the same handoff carrying another stream."""
+    if is_dataclass(handoff):
+        return replace(cast(Any, handoff), stream=stream)
+    result = copy.copy(handoff)
+    result.stream = stream
+    return result
+
+
+def isolated(handoff: Any) -> Any:
+    """Handoff for untrusted code: writing to its stream cannot reach CORE."""
+    return with_stream(handoff, handoff.stream.copy(deep=True))
 
 
 def validate_dal_handoff(handoff: Any) -> None:

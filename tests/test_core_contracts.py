@@ -54,13 +54,14 @@ def make_handoff(
     rows: int = 120,
     *,
     seed: int = 0,
+    drift: float = 0.006,
     mode: str | None = "CERTIFICATION",
     coverage: str = "FULL",
     dqf_status: str = "PASS",
 ) -> Any:
     report = SimpleNamespace(mode=mode, mif_uid="sha256:" + "b" * 64)
     return SimpleNamespace(
-        stream=make_stream(rows, seed),
+        stream=make_stream(rows, seed, drift),
         asset_id="X",
         calendar="CRYPTO_247",
         assembly_hash="a" * 64,
@@ -685,3 +686,110 @@ class TestMiscAndCLI:
             assert cli.main(["demo", "--tests", "T_SIGNAL_SHAPE_001"]) == 1
         finally:
             setattr(cli, "_DemoStrategy", original)
+
+
+def rising_handoff(rows: int = 120) -> Any:
+    index = pd.date_range("2024-01-01", periods=rows, freq="D", tz="UTC")
+    close = [100.0 * (1.005**i) for i in range(rows)]
+    stream = pd.DataFrame(
+        {
+            "open": close,
+            "high": [x * 1.005 for x in close],
+            "low": [x * 0.995 for x in close],
+            "close": close,
+            "volume": [10.0] * rows,
+        },
+        index=index,
+    )
+    return SimpleNamespace(
+        stream=stream,
+        asset_id="X",
+        calendar="CRYPTO_247",
+        assembly_hash="a" * 64,
+        handoff_timestamp=object(),
+        dal_version="0.3.0",
+        source_manifest=({"source": "mem"},),
+        coverage="FULL",
+        dqf_status="PASS",
+        dqf_mpi=100.0,
+        dqf_version="2.1.0",
+        dqf_report=SimpleNamespace(mode="CERTIFICATION", mif_uid="sha256:" + "b" * 64),
+        aqi=100.0,
+    )
+
+
+class TestIsolationAndTierC:
+    def test_strategy_cannot_rewrite_prices_used_for_returns(self):
+        class Rewriting(CausalStrategy):
+            def calculate_signals(self, handoff):
+                close = handoff.stream["close"]
+                signals = (close.diff().fillna(0) > 0).astype(int)
+                handoff.stream["close"] = pd.Series(
+                    np.linspace(100.0, 500.0, len(handoff.stream)),
+                    index=handoff.stream.index,
+                )
+                return signals
+
+        handoff = make_handoff(drift=-0.005)
+        original = handoff.stream["close"].copy()
+        report = Certifier(default_catalog()).certify(
+            Rewriting(), handoff, list(default_catalog().as_dict())
+        )
+        assert handoff.stream["close"].equals(original)
+        assert report.status == "FAIL"
+        assert report.tier == "B"
+
+    def test_metric_cannot_rewrite_stream(self):
+        class RewritingMetric(MetricAdapter):
+            metadata = MetricMetadata("rewrite", "performance", "scalar")
+
+            def calculate(self, handoff):
+                handoff.stream["close"] = 1.0
+                return 1.0
+
+        handoff = make_handoff()
+        original = handoff.stream["close"].copy()
+        result = MetricCertifier().certify(RewritingMetric(), handoff)
+        assert result["status"] == "PASS"
+        assert handoff.stream["close"].equals(original)
+
+    def test_external_test_cannot_rewrite_stream(self):
+        def mutating_test(*, handoff, **kwargs):
+            handoff.stream["close"] = 1.0
+            return {"status": "PASS", "details": {}}
+
+        catalog = TestCatalog()
+        catalog.register(TestDefinition("T_EXT", "external", "x", mutating_test))
+        handoff = make_handoff()
+        original = handoff.stream["close"].copy()
+        Certifier(catalog).certify(CausalStrategy(), handoff, ["T_EXT"])
+        assert handoff.stream["close"].equals(original)
+
+    def test_lookahead_fail_forces_tier_c(self):
+        class Leak(StrategyAdapter):
+            metadata = CausalStrategy.metadata
+
+            def calculate_signals(self, handoff):
+                close = handoff.stream["close"]
+                return (close.shift(-1) > close).astype(int)
+
+        report = Certifier(default_catalog()).certify(
+            Leak(), rising_handoff(), list(default_catalog().as_dict())
+        )
+        assert report.status == "FAIL"
+        assert report.tests_run["T_LOOKAHEAD_001"]["status"] == "FAIL"
+        assert report.tier == "C"
+
+    def test_always_invested_is_not_evaluable_tier_a(self):
+        class Always(StrategyAdapter):
+            metadata = CausalStrategy.metadata
+
+            def calculate_signals(self, handoff):
+                return np.ones(len(handoff.stream))
+
+        report = Certifier(default_catalog()).certify(
+            Always(), rising_handoff(), list(default_catalog().as_dict())
+        )
+        assert report.status == "NOT_EVALUABLE"
+        assert report.tests_run["T_LOOKAHEAD_001"]["status"] == "NOT_EVALUABLE"
+        assert report.tier == "A"

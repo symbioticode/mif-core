@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from ..integrations.dal import validate_dal_handoff
+from ..integrations.dal import isolated, validate_dal_handoff
 from ..strategy import StrategyAdapter
 from ..testing import TestCatalog, TestResult
 from ..testing.causality import as_signals
@@ -60,7 +60,7 @@ class Certifier:
         signal_error = returns_error = None
         try:
             signals = as_signals(
-                strategy.calculate_signals(handoff), handoff.stream.index
+                strategy.calculate_signals(isolated(handoff)), handoff.stream.index
             )
             exposure, returns = strategy_returns(
                 signals,
@@ -77,7 +77,7 @@ class Certifier:
             try:
                 result = definition.execute(
                     strategy=strategy,
-                    handoff=handoff,
+                    handoff=isolated(handoff),
                     signals=signals,
                     exposure=exposure,
                     returns=returns,
