@@ -14,8 +14,8 @@ class CertificationReport:
     def __post_init__(self) -> None:
         if not isinstance(self.strategy_name, str) or not self.strategy_name:
             raise ValueError("strategy_name must be a non-empty string")
-        if self.status not in {"PASS", "FAIL"}:
-            raise ValueError("status must be PASS or FAIL")
+        if self.status not in {"PASS", "FAIL", "NOT_EVALUABLE"}:
+            raise ValueError("status must be PASS, FAIL, or NOT_EVALUABLE")
         if self.tier not in {"S", "A", "B", "C"}:
             raise ValueError("tier must be S, A, B, or C")
         if not isinstance(self.tests_run, dict) or not isinstance(

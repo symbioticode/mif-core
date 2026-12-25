@@ -11,8 +11,4 @@ class StrategyAdapter(ABC):
 
     @abstractmethod
     def calculate_signals(self, handoff: Any) -> Any:
-        """Calculate signals from one certified DAL handoff."""
-
-    @abstractmethod
-    def backtest(self, handoff: Any) -> Any:
-        """Run a deterministic backtest against one certified handoff."""
+        """Calculate one-dimensional signals aligned with the handoff stream index."""

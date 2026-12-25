@@ -4,6 +4,8 @@ import math
 from numbers import Real
 from typing import Any
 
+import pandas as pd
+
 
 class HandoffContractError(ValueError):
     """Raised when CORE receives an object outside the DALHandoff contract."""
@@ -32,10 +34,21 @@ def validate_dal_handoff(handoff: Any) -> None:
     for name in ("asset_id", "calendar", "assembly_hash", "dal_version", "coverage"):
         if not isinstance(getattr(handoff, name), str) or not getattr(handoff, name):
             raise HandoffContractError(f"handoff {name} must be a non-empty string")
-    if not hasattr(handoff.stream, "__len__"):
-        raise HandoffContractError("handoff stream must be sized")
-    if len(handoff.stream) == 0:
+    if not isinstance(handoff.stream, pd.DataFrame):
+        raise HandoffContractError("handoff stream must be a pandas DataFrame")
+    if not isinstance(handoff.stream.index, pd.DatetimeIndex):
+        raise HandoffContractError("handoff stream must have a DatetimeIndex")
+    if handoff.stream.empty:
         raise HandoffContractError("handoff stream must not be empty")
+    missing_ohlc = [
+        column
+        for column in ("open", "high", "low", "close")
+        if column not in handoff.stream.columns
+    ]
+    if missing_ohlc:
+        raise HandoffContractError(
+            f"handoff stream missing OHLC columns: {missing_ohlc}"
+        )
     if handoff.dqf_status not in {"PASS", "WARNING"}:
         raise HandoffContractError(f"unsupported dqf_status: {handoff.dqf_status!r}")
     if not isinstance(handoff.source_manifest, tuple) or not handoff.source_manifest:

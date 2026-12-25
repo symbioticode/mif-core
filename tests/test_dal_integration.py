@@ -1,51 +1,89 @@
-"""Integration checks against the canonical mif-dal handoff contract."""
+"""Integration checks against the canonical DAL handoff produced by mif-dal."""
+
+from __future__ import annotations
 
 import unittest
-from datetime import UTC, datetime
 
 try:
     import pandas as pd
-    from dal.core.handoff import DALHandoff
+    from dal import DAL, DALConfig
+    from dal.adapters.in_memory import InMemorySource
 except ImportError:  # optional locally; CI installs mif-dal and its dependencies
     pd = None
-    DALHandoff = None
+    DAL = DALConfig = InMemorySource = None  # type: ignore[assignment]
 
-from core import validate_dal_handoff
+from core import (
+    Certifier,
+    StrategyAdapter,
+    StrategyMetadata,
+    default_catalog,
+    validate_dal_handoff,
+)
 
 
-@unittest.skipIf(pd is None or DALHandoff is None, "mif-dal dependencies unavailable")
+def _frame(dates, start: float = 100.0) -> pd.DataFrame:
+    close = [start + i * 0.1 for i in range(len(dates))]
+    return pd.DataFrame(
+        {
+            "open": close,
+            "high": [x + 1 for x in close],
+            "low": [x - 1 for x in close],
+            "close": close,
+            "volume": [1000.0] * len(dates),
+        },
+        index=dates,
+    )
+
+
+@unittest.skipIf(pd is None or DAL is None, "mif-dal dependencies unavailable")
 class CanonicalDalIntegrationTests(unittest.TestCase):
-    def make_handoff(self):
-        index = pd.date_range("2026-01-01", periods=3, tz="UTC")
-        stream = pd.DataFrame(
-            {
-                column: [1.0, 1.1, 1.2]
-                for column in ("open", "high", "low", "close", "volume")
-            },
-            index=index,
-        )
-        return DALHandoff(
-            stream=stream,
-            asset_id="TEST-USD",
-            calendar="CRYPTO_247",
-            assembly_hash="a" * 64,
-            handoff_timestamp=datetime.now(UTC),
-            dal_version="0.1.0",
-            source_manifest=({"source": "in_memory"},),
-            coverage="FULL",
-            truncated_days=0,
-            dqf_status="PASS",
-            dqf_mpi=100.0,
-            dqf_version="1.3.0",
-            dqf_version_target="1.3.0",
-            dqf_report=object(),
-            aqi=100.0,
+    def _handoff(self, *, calendar: str, dates: pd.DatetimeIndex):
+        source = InMemorySource("mem", {"X": _frame(dates)})
+        dal = DAL(DALConfig(), sources=(source,))
+        return dal.get_certified_stream(
+            asset_id="X",
+            source_preference=["mem"],
+            start=str(dates.min().date()),
+            end=str(dates.max().date()),
+            calendar=calendar,
+            timeframe="1D",
+            dqf_version_target="2.1.0",
         )
 
-    def test_canonical_handoff_passes_core_boundary(self):
-        handoff = self.make_handoff()
+    def test_crypto_handoff_produced_by_real_dal_call(self):
+        dates = pd.date_range("2024-01-01", periods=60, freq="D", tz="UTC")
+        handoff = self._handoff(calendar="CRYPTO_247", dates=dates)
         validate_dal_handoff(handoff)
-        self.assertEqual(handoff.asset_id, "TEST-USD")
+        self.assertEqual(handoff.dqf_status, "PASS")
+        self.assertEqual(handoff.coverage, "FULL")
+        self.assertTrue(handoff.dqf_report.is_certified)
+
+    def test_nyse_equity_handoff_real_sessions_with_dqf_2_1(self):
+        from dqf.utils.sessions import WEEKDAY_CLOSURES
+
+        days = pd.bdate_range("2024-01-01", "2024-12-31")
+        closed = pd.to_datetime(WEEKDAY_CLOSURES["NYSE"].split(), format="%Y%m%d")
+        dates = days.difference(closed).tz_localize("UTC")
+        handoff = self._handoff(calendar="NYSE", dates=dates)
+        validate_dal_handoff(handoff)
+        self.assertEqual(handoff.dqf_status, "PASS")
+        self.assertEqual(handoff.coverage, "FULL")
+        self.assertTrue(handoff.dqf_report.is_certified)
+
+        class Momentum(StrategyAdapter):
+            metadata = StrategyMetadata("m", "medium", "1D", 20, 5, ("equity",))
+
+            def calculate_signals(self, h):
+                c = h.stream["close"]
+                return (c > c.rolling(5, min_periods=1).mean()).astype(int)
+
+        report = Certifier(default_catalog()).certify(
+            Momentum(),
+            handoff,
+            ["T_HANDOFF_001", "T_SIGNAL_SHAPE_001", "T_RETURN_INTEGRITY_001"],
+        )
+        self.assertEqual(report.status, "PASS")
+        self.assertEqual(report.validity_domain["dqf_mode"], "CERTIFICATION")
 
 
 if __name__ == "__main__":

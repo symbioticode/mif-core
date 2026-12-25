@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pandas as pd
+
 from core import Certifier, StrategyAdapter, StrategyMetadata, default_catalog
 
 
@@ -16,31 +18,48 @@ class ExampleStrategy(StrategyAdapter):
     )
 
     def calculate_signals(self, handoff):
-        return [0] * len(handoff.stream)
-
-    def backtest(self, handoff):
-        return {"returns": [0.10, -0.02, 0.03, 0.01]}
+        close = handoff.stream["close"]
+        return (close.diff().fillna(0) > 0).astype(int).to_numpy()
 
 
+index = pd.date_range("2024-01-01", periods=60, freq="D", tz="UTC")
+close = [100.0 + i + (0.4 if i % 3 else -0.2) for i in range(60)]
+stream = pd.DataFrame(
+    {
+        "open": close,
+        "high": [x + 1 for x in close],
+        "low": [x - 1 for x in close],
+        "close": close,
+        "volume": [10.0] * 60,
+    },
+    index=index,
+)
 handoff = SimpleNamespace(
-    stream=[1, 2, 3, 4],
+    stream=stream,
     asset_id="DEMO",
-    calendar="SYNTHETIC",
+    calendar="CRYPTO_247",
     assembly_hash="a" * 64,
     handoff_timestamp=object(),
-    dal_version="demo",
+    dal_version="0.3.0",
     source_manifest=({"source": "synthetic"},),
     coverage="FULL",
     dqf_status="PASS",
     dqf_mpi=100.0,
-    dqf_version="demo",
-    dqf_report=object(),
+    dqf_version="2.1.0",
+    dqf_report=SimpleNamespace(mode="CERTIFICATION"),
     aqi=100.0,
 )
 
 report = Certifier(default_catalog()).certify(
     ExampleStrategy(),
     handoff,
-    ["T_HANDOFF_001", "T_SIGNAL_SHAPE_001", "T_STABILITY_001"],
+    [
+        "T_HANDOFF_001",
+        "T_SIGNAL_SHAPE_001",
+        "T_RETURN_INTEGRITY_001",
+        "T_STABILITY_001",
+        "T_WALK_FORWARD_001",
+        "T_LOOKAHEAD_001",
+    ],
 )
 print(report.to_dict())
