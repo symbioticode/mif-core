@@ -78,13 +78,14 @@ verification.
   inverted sign, a factor-100 error, an always-zero metric, noise or an
   indicator that reads tomorrow all obtain `PASS`; this `PASS` does not say
   that the metric measures what it claims. Metric calibration is not
-  implemented in 0.3.1.
+  implemented in 0.3.2.
 - A strategy mixing frozen future signals with live signals can still pass
   causality; a black box cannot reveal it. It is tracked by the named xfail test
   `test_known_issue_mixed_frozen_and_live_signals`.
 - `Tier S` does not prove profitability (see statistic above).
-- `assembly_hash` remains dependent on pandas/pyarrow versions via DAL's Parquet
-  hash; CORE does not recompute it.
+- `assembly_hash` is computed by DAL; CORE does not recompute it. Since mif-dal
+  0.4.0 it depends only on the values. With mif-dal 0.3.x it also depends on the
+  pandas and pyarrow versions.
 
 ## Type-checking boundary
 

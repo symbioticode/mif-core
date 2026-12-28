@@ -76,12 +76,12 @@ handoff = SimpleNamespace(
     calendar="CRYPTO_247",
     assembly_hash="a" * 64,
     handoff_timestamp=object(),
-    dal_version="0.3.0",
+    dal_version="0.4.0",
     source_manifest=({"source": "synthetic"},),
     coverage="FULL",
     dqf_status="PASS",
     dqf_mpi=100.0,
-    dqf_version="2.1.0",
+    dqf_version="3.0.0",
     dqf_report=SimpleNamespace(mode="CERTIFICATION"),
     aqi=100.0,
 )
@@ -138,12 +138,12 @@ handoff = SimpleNamespace(
     calendar="CRYPTO_247",
     assembly_hash="a" * 64,
     handoff_timestamp=object(),
-    dal_version="0.3.0",
+    dal_version="0.4.0",
     source_manifest=({"source": "synthetic"},),
     coverage="FULL",
     dqf_status="PASS",
     dqf_mpi=100.0,
-    dqf_version="2.1.0",
+    dqf_version="3.0.0",
     dqf_report=SimpleNamespace(mode="CERTIFICATION"),
     aqi=100.0,
 )
@@ -201,7 +201,7 @@ Introduced in 0.3.0; 0.3.1 closes state-based bypasses without changing the inte
 
 | Term | Meaning |
 |---|---|
-| handoff | Immutable `DALHandoff` emitted by MIF-DAL: cleaned OHLCV stream, `assembly_hash`, `source_manifest`, DQF report, MPI, AQI and timestamp. |
+| handoff | Immutable `DALHandoff` emitted by MIF-DAL: OHLCV stream as validated by DQF, not cleaned, `assembly_hash`, `source_manifest`, DQF report, MPI, AQI and timestamp. |
 | tier | CORE summary grade S/A/B/C derived from selected test statuses, coverage and DQF status; it never hides individual results. |
 | MPI | MIF Purity Index, 0–100: DQF-layer intervention cost; 100 means zero intervention. |
 | AQI | Assembly Quality Index, 0–100: DAL-layer intervention cost, distinct from MPI; 100 means EXCELLENT. |
