@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 — 2026-12-28
+
+Documents and examples only.
+
+### Changed
+- The handoff stream is validated by DQF, not cleaned.
+- Since mif-dal 0.4.0, `assembly_hash` depends only on the values.
+- Examples cite mif-dal 0.4.0 and mif-dqf 3.0.0.
+
 ## 0.3.2 — 2026-12-25
 
 Documentation and examples only; no test or certification criterion changes.
